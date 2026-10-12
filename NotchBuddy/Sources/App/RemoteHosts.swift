@@ -71,6 +71,9 @@ enum RemoteSSH {
         #"set -e; d=$HOME/.local/share/coucou/bin; mkdir -p "$d"; t=$d/\#(name).new; cat > "$t"; chmod 755 "$t"; mv -f "$t" "$d/\#(name)""#
     }
 
+    /// Replaces nb-hook.py where the hooks are installed, so the host runs this version's relay.
+    static let refreshRelay = #"set -e; d=$HOME/.local/share/coucou/bin; [ -f "$d/nb-hook.py" ] || { cat > /dev/null; exit 0; }; t=$d/nb-hook.py.new; cat > "$t"; chmod 755 "$t"; mv -f "$t" "$d/nb-hook.py""#
+
     /// Takes the new settings.json on stdin; backs up the old one first (printing
     /// where) and writes through a symlink, keeping the file's mode.
     static func putSettings(stamp: String) -> String {
@@ -231,7 +234,12 @@ final class RemoteTunnel: @unchecked Sendable {
         self.local = local
     }
 
-    func start() { Thread.detachNewThread { self.loop() } }
+    func start() {
+        Thread.detachNewThread {
+            _ = RemoteSSH.run(self.host, RemoteSSH.refreshRelay, input: Data(nbHookPythonGitHub.utf8))
+            self.loop()
+        }
+    }
 
     func stop() {
         lock.lock()
