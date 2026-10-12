@@ -288,6 +288,9 @@ interface HookPayload {
   request_id?: string;
   session_id?: string;
   cwd?: string;
+  /** The session's own name (Claude Code's /rename) and the home folder, from the hook. */
+  session_name?: string;
+  home?: string;
   message?: string;
   /** UserPromptSubmit carries `prompt`; `message` belongs to Notification/Stop. */
   prompt?: string;
@@ -543,10 +546,9 @@ function handleHook(island: Island, payload: HookPayload) {
   // A remote session's folder is on its host: named after it, never opened here.
   const remote = payload.coucou_remote ?? "";
   const cwd = remote ? "" : payload.cwd ?? "";
-  const raw = lastPathComponent(payload.cwd ?? "");
-  const projectName = remote
-    ? `${aliasProjectName(raw || "Session")} · ${sshLabel(remote)}`
-    : aliasProjectName(raw || "Session");
+  const folder = payload.cwd && payload.cwd === payload.home ? "~" : lastPathComponent(payload.cwd ?? "");
+  const own = payload.session_name || aliasProjectName(folder || "Session");
+  const projectName = remote ? `${own} · ${sshLabel(remote)}` : own;
 
   // Route to the right pill. Valid coucou_agent → dynamic "agent_<name>" pill.
   // "claude" is reserved; absent or invalid → Claude Code's own pill: Cursor's
