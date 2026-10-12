@@ -913,7 +913,7 @@ final class IslandWindowController: NSWindowController {
             }
         }
 
-        // Hook server expand requests (alerts only)
+        // Hook server expand requests: an alert holds the island, a followed edit closes like any open island.
         NotificationCenter.default.addObserver(forName: .hookExpand, object: nil, queue: .main) { [weak self] note in
             guard let self, let view = note.object as? IslandView, !self.state.inCall else { return }
             self.fsm.openedExternally()
