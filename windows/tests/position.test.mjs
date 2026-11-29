@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { islandEdge, placeIsland, standsUp } from "../src/core/position.ts";
+import { SIDE_MAX_H, isSideEdge, islandEdge, placeIsland, sideHeight, standsUp } from "../src/core/position.ts";
 
 test("an unknown or missing position is the top", () => {
   assert.equal(islandEdge(undefined), "top");
@@ -31,4 +31,13 @@ test("on a side the folded island stands up, the open one stays a card", () => {
   assert.equal(standsUp("right", "expanded"), false);
   assert.equal(standsUp("top", "compact"), false);
   assert.equal(standsUp("bottom", "hidden"), false);
+});
+
+test("on a side the open island is a column as tall as what it holds", () => {
+  assert.equal(isSideEdge("left"), true);
+  assert.equal(isSideEdge("bottom"), false);
+  // Never shorter than the view's card, never taller than the window allows.
+  assert.equal(sideHeight(160, 50), 160);
+  assert.equal(sideHeight(160, 400), 454);
+  assert.equal(sideHeight(160, 5000), SIDE_MAX_H);
 });

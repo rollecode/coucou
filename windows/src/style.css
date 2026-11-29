@@ -4421,3 +4421,45 @@ html[data-dir="rtl"] #views :is(.bubble, .reply .md-p, .reply .md-h, .reply .md-
 ::-webkit-scrollbar-thumb:hover {
   background-color: rgba(255, 255, 255, 0.3);
 }
+
+/* On the left or right edge the open island is a tall column (core/position.ts): a view takes
+   the height its content needs (the island measures it), the overview's pills go under its card. */
+#island.side .view:not(:has(.chat-card, .code-view)) {
+  bottom: auto;
+}
+
+#island.side .view:not(:has(.chat-card, .code-view)) .card,
+#island.side .stack {
+  height: auto;
+  min-height: 84px;
+}
+
+#island.side .overview {
+  flex-direction: column;
+  height: auto;
+}
+
+#island.side .overview > .left,
+#island.side .overview > .right {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+/* The column's header is narrower: the tabs and the icons sit closer. */
+#island.side .tabs {
+  gap: 2px;
+  padding-left: 10px;
+}
+
+#island.side .tab {
+  width: 26px;
+}
+
+#island.side .header-actions {
+  gap: 10px;
+  padding-right: 12px;
+}
+
+#island.side .header-clock {
+  padding-left: 6px;
+}

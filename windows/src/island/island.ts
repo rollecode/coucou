@@ -16,7 +16,7 @@ import {
 import { Sound } from "../core/sound";
 import { State, type AgentTask } from "../core/state";
 import { clockDate, clockHours, clockText } from "../core/clock";
-import { type PlacedIsland, islandEdge, placeIsland, standsUp } from "../core/position";
+import { type PlacedIsland, islandEdge, placeIsland, standsUp, isSideEdge, SIDE_W, sideHeight } from "../core/position";
 import { SPOTIFY_ID, Spotify, islandDances } from "../core/spotify";
 import { BotEngine, hexToRGB } from "../mochi/engine";
 import { Greeting, setGreetingCompactWidth } from "../mochi/greeting";
@@ -69,6 +69,9 @@ const UPLOAD_VIEWS: ReadonlySet<IslandViewName> = new Set(["upload", "uploading"
 const PRE_PROGRESS = USC.T_PROG_START - USC.T_DROP;
 
 const modeOrder = (m: IslandMode) => (m === "hidden" ? 0 : m === "compact" ? 1 : 2);
+
+/** Views drawn on a canvas as wide as the open island: on a side edge they keep that shape. */
+const WIDE_VIEWS: ReadonlySet<IslandViewName> = new Set(["greeting", "upload", "uploading", "choose"]);
 
 export class Island {
   readonly fsm = new IslandStateMachine();
@@ -906,9 +909,20 @@ export class Island {
     return standsUp(islandEdge(State.settings.islandPosition), State.mode);
   }
 
+  /** On the left or right edge the open island is a tall column (core/position.ts). */
+  private get sidePanel(): boolean {
+    return State.mode === "expanded" && !WIDE_VIEWS.has(State.view) &&
+      isSideEdge(islandEdge(State.settings.islandPosition));
+  }
+
   private targetSize(): { w: number; h: number; r: number } {
     const size = this.flatSize();
-    return this.upright ? { w: size.h, h: size.w, r: size.r } : size;
+    if (this.upright) return { w: size.h, h: size.w, r: size.r };
+    // The column's CSS must be on before the view is measured.
+    this.islandEl.classList.toggle("side", this.sidePanel);
+    if (!this.sidePanel) return size;
+    const content = this.views.get(State.view)?.el.offsetHeight ?? 0;
+    return { w: SIDE_W, h: sideHeight(size.h, content), r: size.r };
   }
 
   /** The island's size lying along the top edge. */
@@ -957,6 +971,7 @@ export class Island {
     const pad = State.settings.compactPadding;
     const upright = this.upright;
     this.islandEl.classList.toggle("upright", upright);
+    this.islandEl.classList.toggle("side", this.sidePanel);
     // Standing up, what lies along the island goes down it and what lies across goes across.
     const gridAlong = (upright ? hh : w) - pad.right - 2 * MINI_GRID_HALF;
     const gridAcross = pad.top + COMPACT_BOT_HALF - MINI_GRID_HALF;
@@ -1436,6 +1451,12 @@ export class Island {
       State.mode, State.view, this.height.value, State.uploadProgress, State.settings.compactPadding,
     );
     if (this.upright) p = { ...p, cx: p.cy, cy: p.cx };
+    // In the column the card is at the top, not in the middle: Mochi stays beside it.
+    if (this.sidePanel && VIEW_LAYOUTS[State.view].botY == null) {
+      const view = this.views.get(State.view)?.el;
+      const card = view?.querySelector<HTMLElement>(".card");
+      if (view && card) p = { ...p, cy: this.viewsEl.offsetTop + view.offsetTop + card.offsetTop + card.offsetHeight / 2 };
+    }
     // The closed island with Mochi in it, as on a Mac without a notch.
     if (State.mode === "hidden" && closedIsland(State.settings.closedIsland) === "mochi") {
       p = { cx: this.width.value / 2, cy: this.height.value / 2, diameter: CLOSED_BOT_D, opacity: 1 };

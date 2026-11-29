@@ -17,6 +17,9 @@ use crate::platform::{self, cursor_physical, left_button_down};
 /// Logical size of the full window — the largest island view, like the macOS panel.
 pub const PANEL_W: f64 = 720.0;
 pub const PANEL_H: f64 = 320.0;
+/// On the left or right edge the open island is a tall column (core/position.ts): the
+/// panel stands up too, the same width for anything still drawn wide.
+pub const SIDE_PANEL_H: f64 = 720.0;
 /// Logical size of the invisible strip that wakes the island when it is hidden
 /// and the closed island is set to show nothing.
 pub const STRIP_W: f64 = 240.0;
@@ -42,6 +45,14 @@ impl Edge {
             "left" => Self::Left,
             "right" => Self::Right,
             _ => Self::Top,
+        }
+    }
+
+    /// The window the island is drawn in.
+    pub fn panel(self) -> (f64, f64) {
+        match self {
+            Self::Left | Self::Right => (PANEL_W, SIDE_PANEL_H),
+            Self::Top | Self::Bottom => (PANEL_W, PANEL_H),
         }
     }
 
@@ -413,7 +424,7 @@ mod zoom_tests {
     #[test]
     fn a_closed_island_stays_inside_the_panel() {
         assert_eq!(clamp_collapsed((160.0, 26.0)), (160.0, 26.0));
-        assert_eq!(clamp_collapsed((5000.0, 900.0)), (PANEL_W, PANEL_H));
+        assert_eq!(clamp_collapsed((5000.0, 900.0)), (PANEL_W, SIDE_PANEL_H));
         assert_eq!(clamp_collapsed((0.0, -3.0)), (1.0, 1.0));
         assert_eq!(clamp_collapsed((f64::NAN, 26.0)), (PANEL_W, 26.0));
     }
@@ -454,6 +465,8 @@ mod zoom_tests {
         assert_eq!(Edge::from_setting(""), Edge::Top);
         assert_eq!(Edge::Right.strip(), (STRIP_H, STRIP_W));
         assert_eq!(Edge::Bottom.strip(), (STRIP_W, STRIP_H));
+        assert_eq!(Edge::Left.panel(), (PANEL_W, SIDE_PANEL_H));
+        assert_eq!(Edge::Top.panel(), (PANEL_W, PANEL_H));
     }
 }
 
@@ -510,7 +523,7 @@ pub fn apply_geometry(app: &AppHandle, pref: &str, collapsed: Option<(f64, f64)>
     let ms = *m.size();
     let edge = edge(app);
 
-    let (lw, lh) = collapsed.map(clamp_collapsed).unwrap_or((PANEL_W, PANEL_H));
+    let (lw, lh) = collapsed.map(clamp_collapsed).unwrap_or(edge.panel());
     let pw = (lw * scale).round().max(1.0) as u32;
     let ph = (lh * scale).round().max(1.0) as u32;
     let (x, y) = edge_origin(edge, free_area(&m), (pw as i32, ph as i32));
@@ -549,7 +562,7 @@ pub fn apply_geometry(app: &AppHandle, pref: &str, collapsed: Option<(f64, f64)>
 /// pixel (a zero-sized window can't be placed).
 pub fn clamp_collapsed((w, h): (f64, f64)) -> (f64, f64) {
     let ok = |v: f64, max: f64| if v.is_finite() { v.clamp(1.0, max) } else { max };
-    (ok(w, PANEL_W), ok(h, PANEL_H))
+    (ok(w, PANEL_W), ok(h, SIDE_PANEL_H))
 }
 
 /// Position, size and scale of the monitor the island lives on. Any change here

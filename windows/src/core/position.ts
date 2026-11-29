@@ -18,8 +18,26 @@ export function islandEdge(value: unknown): IslandEdge {
  * The open island stays a card.
  */
 export function standsUp(edge: IslandEdge, mode: "hidden" | "compact" | "expanded"): boolean {
-  return (edge === "left" || edge === "right") && mode !== "expanded";
+  return isSideEdge(edge) && mode !== "expanded";
 }
+
+/** The left or right edge, where the open island is a tall column instead of a wide card. */
+export function isSideEdge(edge: IslandEdge): boolean {
+  return edge === "left" || edge === "right";
+}
+
+/** The open column on a side edge: its width, and the most of its window's height it takes. */
+export const SIDE_W = 380;
+export const SIDE_MAX_H = 680;
+
+/** Its height: the header and what the view holds, never less than the view's card height. */
+export function sideHeight(cardH: number, content: number): number {
+  return Math.min(SIDE_MAX_H, Math.max(cardH, SIDE_HEADER_H + content + SIDE_FOOT_H));
+}
+
+/** The header row above the views, and the room under them. */
+const SIDE_HEADER_H = 42;
+const SIDE_FOOT_H = 12;
 
 export interface PlacedIsland {
   x: number;
