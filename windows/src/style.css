@@ -68,12 +68,29 @@ body {
   background: transparent;
 }
 
+/* Settings → General → Position: the strip runs along the island's edge. */
+[data-edge="bottom"] #wake-strip {
+  top: auto;
+  bottom: 0;
+}
+
+[data-edge="left"] #wake-strip,
+[data-edge="right"] #wake-strip {
+  top: 50%;
+  transform: translateY(-50%);
+  width: 6px;
+  height: 240px;
+}
+
+[data-edge="left"] #wake-strip { left: 0; }
+[data-edge="right"] #wake-strip { left: auto; right: 0; }
+
 /* ── Island ─────────────────────────────────────────────────────────────── */
 
 #island {
   position: absolute;
   top: 0;
-  left: 50%;
+  left: 0;
   background: #000;
   border-radius: 0 0 14px 14px;
   overflow: visible;

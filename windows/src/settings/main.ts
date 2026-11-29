@@ -16,6 +16,7 @@ import { DEFAULT_SETTINGS, type Settings } from "../core/state";
 import { SOUND_NAMES, SOUND_VOLUME_MAX } from "../core/sound";
 import { closedIsland } from "../core/closed";
 import { clockDate, clockHours } from "../core/clock";
+import { islandEdge } from "../core/position";
 import type { UpdateStatus } from "../core/update";
 import { COMPACT_MAX_W, COMPACT_MIN_W, compactWidth } from "../core/layout";
 import {
@@ -1419,6 +1420,20 @@ function generalSection(): HTMLElement {
     void save();
   });
 
+  // Settings → General → Position (core/position.ts): the edge of the screen the island is on.
+  const position = h("select", {}) as HTMLSelectElement;
+  position.append(
+    h("option", { value: "top", text: t("Top centre") }),
+    h("option", { value: "bottom", text: t("Bottom centre") }),
+    h("option", { value: "left", text: t("Left edge") }),
+    h("option", { value: "right", text: t("Right edge") }),
+  );
+  position.value = islandEdge(settings.islandPosition);
+  position.addEventListener("change", () => {
+    settings.islandPosition = position.value;
+    void save();
+  });
+
   const sound = toggle(settings.soundEnabled, (v) => { settings.soundEnabled = v; void save(); });
   const openOnHover = toggle(settings.openOnHover, (v) => { settings.openOnHover = v; void save(); });
   const autostart = toggle(settings.autostart, (v) => { settings.autostart = v; void save(); });
@@ -1562,6 +1577,11 @@ function generalSection(): HTMLElement {
       h("label", { text: t("Island lives on") }),
       screen,
     ),
+    h("div", { class: "row" },
+      h("label", { text: t("Position") }),
+      position,
+    ),
+    h("div", { class: "hint", text: t("The island sits in the middle of that edge of the screen and opens away from it.") }),
     h("div", { class: "row" },
       h("label", { text: t("Launch at startup") }),
       autostart,

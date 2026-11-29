@@ -16,6 +16,7 @@ import {
 import { Sound } from "../core/sound";
 import { State, type AgentTask } from "../core/state";
 import { clockDate, clockHours, clockText } from "../core/clock";
+import { type PlacedIsland, islandEdge, placeIsland } from "../core/position";
 import { SPOTIFY_ID, Spotify, islandDances } from "../core/spotify";
 import { BotEngine, hexToRGB } from "../mochi/engine";
 import { Greeting, setGreetingCompactWidth } from "../mochi/greeting";
@@ -934,10 +935,12 @@ export class Island {
     const w = this.width.value;
     const hh = this.height.value;
     const r = this.radius.value;
+    const placed = this.placed(w, hh, r);
     this.islandEl.style.width = `${w}px`;
     this.islandEl.style.height = `${hh}px`;
-    this.islandEl.style.borderRadius = `0 0 ${r}px ${r}px`;
-    this.islandEl.style.transform = `translateX(-50%)`;
+    this.islandEl.style.borderRadius = placed.radius;
+    this.islandEl.style.left = `${placed.x}px`;
+    this.islandEl.style.top = `${placed.y}px`;
     // These follow the island as it resizes, so they belong here rather than in
     // the state-driven DOM sync.
     const pad = State.settings.compactPadding;
@@ -949,10 +952,10 @@ export class Island {
     this.greetingCanvas.style.left = `${(w - EXPANDED_W) / 2}px`;
     this.uploadCanvas.el.style.left = `${(w - EXPANDED_W) / 2}px`;
 
-    const viewportW = window.innerWidth > 0 ? window.innerWidth : PANEL_W;
-    const rect = { x: (viewportW - w) / 2, y: 0, w, h: hh };
+    const rect = { x: placed.x, y: placed.y, w, h: hh };
     const p = this.pushedRect;
-    if (Math.abs(p.x - rect.x) > 0.5 || Math.abs(p.w - rect.w) > 0.5 || Math.abs(p.h - rect.h) > 0.5) {
+    const moved = Math.abs(p.x - rect.x) > 0.5 || Math.abs(p.y - rect.y) > 0.5;
+    if (moved || Math.abs(p.w - rect.w) > 0.5 || Math.abs(p.h - rect.h) > 0.5) {
       this.pushedRect = rect;
       void Bridge.setIslandRect(rect.x, rect.y, rect.w, rect.h);
     }
@@ -962,8 +965,15 @@ export class Island {
   private islandRect(): { x: number; y: number; w: number; h: number } {
     const w = this.width.value;
     const hh = this.height.value;
-    const viewportW = window.innerWidth > 0 ? window.innerWidth : PANEL_W;
-    return { x: (viewportW - w) / 2, y: 0, w, h: hh };
+    const { x, y } = this.placed(w, hh, this.radius.value);
+    return { x, y, w, h: hh };
+  }
+
+  /** The island against its screen edge (Settings → General → Position). */
+  private placed(w: number, h: number, r: number): PlacedIsland {
+    const viewW = window.innerWidth > 0 ? window.innerWidth : PANEL_W;
+    const viewH = window.innerHeight > 0 ? window.innerHeight : PANEL_H;
+    return placeIsland(islandEdge(State.settings.islandPosition), viewW, viewH, w, h, r);
   }
 
   // ── Window collapse (hidden → tiny wake strip, zero polling) ────────────────
@@ -1684,12 +1694,16 @@ export class Island {
   /** Applies settings coming from Rust at boot. */
   applySettings() {
     setGreetingCompactWidth(compactWidth(State.settings.compactWidth));
+    // The wake strip follows the island's edge (style.css); a new edge places it again.
+    document.documentElement.dataset.edge = islandEdge(State.settings.islandPosition);
+    this.ensureRunning();
     // The closed island may have changed: what it shows, or whether it shows.
     this.closedKey = "";
     this.updateClosed();
     if (State.mode === "hidden") {
       this.animateGeometry(true);
-      if (this.collapsed) this.sendCollapsedSize();
+      // Forced: on another edge the wake strip stands the other way.
+      if (this.collapsed) this.sendCollapsedSize(true);
     }
     this.scheduleClosedLife();
     Sound.setEnabled(State.settings.soundEnabled);

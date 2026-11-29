@@ -61,7 +61,7 @@ struct CornerBot: View {
 }
 
 extension IslandPlacement {
-    /// The panel corner the island is held by (top centre at the notch).
+    /// The panel corner or edge the island is held by (top centre at the notch).
     var alignment: Alignment {
         switch self {
         case .notch:       return .top
@@ -69,6 +69,9 @@ extension IslandPlacement {
         case .topRight:    return .topTrailing
         case .bottomLeft:  return .bottomLeading
         case .bottomRight: return .bottomTrailing
+        case .bottom:      return .bottom
+        case .left:        return .leading
+        case .right:       return .trailing
         }
     }
 }
