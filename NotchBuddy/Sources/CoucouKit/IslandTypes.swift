@@ -67,6 +67,8 @@ struct ApprovalInfo: Sendable {
     var sourceLabel: String? = nil
     /// Project of the session that asks (several sessions can share one pill).
     var projectName: String = ""
+    /// Requests waiting, this one included: upstream's name for `total`.
+    var queueCount: Int { total }
 }
 
 // MARK: - Pill badge (shown on pill edge when non-focused task has an alert)
