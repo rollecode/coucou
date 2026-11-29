@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { islandEdge, placeIsland } from "../src/core/position.ts";
+import { islandEdge, placeIsland, standsUp } from "../src/core/position.ts";
 
 test("an unknown or missing position is the top", () => {
   assert.equal(islandEdge(undefined), "top");
@@ -23,4 +23,12 @@ test("folded to its own size, the island fills the window", () => {
     assert.equal(p.x, 0, edge);
     assert.equal(p.y, 0, edge);
   }
+});
+
+test("on a side the folded island stands up, the open one stays a card", () => {
+  assert.equal(standsUp("left", "compact"), true);
+  assert.equal(standsUp("right", "hidden"), true);
+  assert.equal(standsUp("right", "expanded"), false);
+  assert.equal(standsUp("top", "compact"), false);
+  assert.equal(standsUp("bottom", "hidden"), false);
 });

@@ -240,7 +240,7 @@ body {
   cursor: pointer;
   pointer-events: auto;
   opacity: 0;
-  transition: opacity 0.25s ease-in-out, right 0.2s ease, background 0.18s, border-color 0.18s, color 0.18s;
+  transition: opacity 0.25s ease-in-out, right 0.2s ease, bottom 0.2s ease, background 0.18s, border-color 0.18s, color 0.18s;
   user-select: none;
   z-index: 2;
 }
@@ -290,6 +290,32 @@ body {
 #compact-stats .cs-sep {
   margin: 0 4px;
   color: #454850;
+}
+
+/* On the left or right edge the folded island stands up (core/position.ts): its text runs down it. */
+#island.upright #island-clock {
+  left: 0;
+  right: auto;
+  top: 50px;
+  bottom: 56px;
+  writing-mode: vertical-rl;
+}
+
+#island.upright #compact-plan {
+  top: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 3px;
+  writing-mode: vertical-rl;
+}
+
+#island.upright #island-closed {
+  writing-mode: vertical-rl;
+}
+
+#island.upright #compact-stats {
+  transform: translateX(-50%);
+  writing-mode: vertical-rl;
 }
 
 /* The closed island's one line (core/closed.ts): the time, the plan, the song. */

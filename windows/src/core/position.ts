@@ -12,6 +12,15 @@ export function islandEdge(value: unknown): IslandEdge {
   return EDGES.includes(value as IslandEdge) ? (value as IslandEdge) : "top";
 }
 
+/**
+ * On the left or right edge the folded and closed island stand up: their width
+ * and height swap, Mochi goes to the top and their text runs down the island.
+ * The open island stays a card.
+ */
+export function standsUp(edge: IslandEdge, mode: "hidden" | "compact" | "expanded"): boolean {
+  return (edge === "left" || edge === "right") && mode !== "expanded";
+}
+
 export interface PlacedIsland {
   x: number;
   y: number;

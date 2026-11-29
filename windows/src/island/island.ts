@@ -16,7 +16,7 @@ import {
 import { Sound } from "../core/sound";
 import { State, type AgentTask } from "../core/state";
 import { clockDate, clockHours, clockText } from "../core/clock";
-import { type PlacedIsland, islandEdge, placeIsland } from "../core/position";
+import { type PlacedIsland, islandEdge, placeIsland, standsUp } from "../core/position";
 import { SPOTIFY_ID, Spotify, islandDances } from "../core/spotify";
 import { BotEngine, hexToRGB } from "../mochi/engine";
 import { Greeting, setGreetingCompactWidth } from "../mochi/greeting";
@@ -901,7 +901,18 @@ export class Island {
     return closedIsland(State.settings.closedIsland) !== "hidden";
   }
 
+  /** On the left or right edge the folded island stands up (core/position.ts). */
+  private get upright(): boolean {
+    return standsUp(islandEdge(State.settings.islandPosition), State.mode);
+  }
+
   private targetSize(): { w: number; h: number; r: number } {
+    const size = this.flatSize();
+    return this.upright ? { w: size.h, h: size.w, r: size.r } : size;
+  }
+
+  /** The island's size lying along the top edge. */
+  private flatSize(): { w: number; h: number; r: number } {
     if (State.mode === "hidden" && this.closedShows) {
       return { w: this.closedW, h: CLOSED_H, r: 10 };
     }
@@ -944,11 +955,21 @@ export class Island {
     // These follow the island as it resizes, so they belong here rather than in
     // the state-driven DOM sync.
     const pad = State.settings.compactPadding;
-    this.miniGrid.style.left = `${w - pad.right - 2 * MINI_GRID_HALF}px`;
-    this.miniGrid.style.top = `${pad.top + COMPACT_BOT_HALF - MINI_GRID_HALF}px`;
-    this.compactStats.style.right = `${pad.right + 2 * MINI_GRID_HALF + 10}px`;
-    this.compactStats.style.top = `${pad.top + COMPACT_BOT_HALF}px`;
-    this.clockEl.style.height = `${hh}px`;
+    const upright = this.upright;
+    this.islandEl.classList.toggle("upright", upright);
+    // Standing up, what lies along the island goes down it and what lies across goes across.
+    const gridAlong = (upright ? hh : w) - pad.right - 2 * MINI_GRID_HALF;
+    const gridAcross = pad.top + COMPACT_BOT_HALF - MINI_GRID_HALF;
+    this.miniGrid.style.left = `${upright ? gridAcross : gridAlong}px`;
+    this.miniGrid.style.top = `${upright ? gridAlong : gridAcross}px`;
+    const statsEnd = `${pad.right + 2 * MINI_GRID_HALF + 10}px`;
+    const statsAcross = `${pad.top + COMPACT_BOT_HALF}px`;
+    this.compactStats.style.right = upright ? "" : statsEnd;
+    this.compactStats.style.bottom = upright ? statsEnd : "";
+    this.compactStats.style.top = upright ? "" : statsAcross;
+    this.compactStats.style.left = upright ? statsAcross : "";
+    this.clockEl.style.height = upright ? "" : `${hh}px`;
+    this.clockEl.style.width = upright ? `${w}px` : "";
     this.greetingCanvas.style.left = `${(w - EXPANDED_W) / 2}px`;
     this.uploadCanvas.el.style.left = `${(w - EXPANDED_W) / 2}px`;
 
@@ -1036,7 +1057,8 @@ export class Island {
 
   /** Tells Rust the folded window's size: the closed island's, or none (the strip). */
   private sendCollapsedSize(force = false) {
-    const size = this.closedShows ? { w: this.closedW, h: CLOSED_H } : { w: 0, h: 0 };
+    const flat = this.closedShows ? { w: this.closedW, h: CLOSED_H } : { w: 0, h: 0 };
+    const size = this.upright && flat.w > 0 ? { w: flat.h, h: flat.w } : flat;
     if (!force && size.w === this.collapsedTo.w && size.h === this.collapsedTo.h) return;
     this.collapsedTo = size;
     if (size.w > 0) void Bridge.setCollapsed(true, size.w, size.h);
@@ -1071,7 +1093,9 @@ export class Island {
     if (content?.dot) this.closedDot.style.background = content.dot;
     // Measured as drawn: the font and the language decide the width.
     const extras = (content?.dot ? 12 : 0) + (content?.note ? 16 : 0);
-    const w = closedWidth(content ? this.closedText.scrollWidth : 0, extras);
+    // Standing up, the text runs down the island: its length is its height.
+    const length = this.upright ? this.closedText.scrollHeight : this.closedText.scrollWidth;
+    const w = closedWidth(content ? length : 0, extras);
     if (w !== this.closedW) {
       this.closedW = w;
       if (State.mode === "hidden") {
@@ -1411,6 +1435,7 @@ export class Island {
     let p = botPosition(
       State.mode, State.view, this.height.value, State.uploadProgress, State.settings.compactPadding,
     );
+    if (this.upright) p = { ...p, cx: p.cy, cy: p.cx };
     // The closed island with Mochi in it, as on a Mac without a notch.
     if (State.mode === "hidden" && closedIsland(State.settings.closedIsland) === "mochi") {
       p = { cx: this.width.value / 2, cy: this.height.value / 2, diameter: CLOSED_BOT_D, opacity: 1 };
@@ -1646,7 +1671,9 @@ export class Island {
     // Mochi and the mini grid with their gaps, wherever the padding puts them.
     const pad = State.settings.compactPadding;
     const sides = pad.left + 2 * COMPACT_BOT_HALF + 8 + pad.right + 2 * MINI_GRID_HALF + 10;
-    const statsMinW = count || windows.length ? Math.ceil(this.compactStats.offsetWidth) + sides : 0;
+    // Standing up, the stats run down the island: their length is their height.
+    const statsLength = this.upright ? this.compactStats.offsetHeight : this.compactStats.offsetWidth;
+    const statsMinW = count || windows.length ? Math.ceil(statsLength) + sides : 0;
     if (statsMinW !== this.statsMinW) {
       this.statsMinW = statsMinW;
       if (State.mode === "compact") {
@@ -1666,7 +1693,9 @@ export class Island {
     this.compactPlan.style.pointerEvents = showPlan ? "auto" : "none";
     if (showPlan) {
       const others = State.otherTasks.slice(0, 4);
-      this.compactPlan.style.right = others.length > 0 ? "58px" : "20px";
+      const offset = others.length > 0 ? "58px" : "20px";
+      this.compactPlan.style.right = this.upright ? "" : offset;
+      this.compactPlan.style.bottom = this.upright ? offset : "";
       const pct = dominantPct(State.planUsage);
       const color = planColor(pct);
       this.compactPlan.style.setProperty("--plan", color);
