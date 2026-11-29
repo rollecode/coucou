@@ -207,7 +207,8 @@ final class HookServer: @unchecked Sendable {
             sessionId: entry.sessionId, tool: entry.tool, command: entry.command,
             inputKey: entry.inputKey, pillId: entry.pillId, id: entry.id,
             position: 1, total: approvalQueue.count,
-            sourceLabel: approvalQueue.hasMixedSources ? agentLabel(for: entry.pillId) : nil)
+            sourceLabel: approvalQueue.hasMixedSources ? agentLabel(for: entry.pillId) : nil,
+            projectName: entry.projectName)
         state.isPinned = true
         approvalGuard.show(entry.id, at: ProcessInfo.processInfo.systemUptime)
         if state.focusId != entry.pillId {

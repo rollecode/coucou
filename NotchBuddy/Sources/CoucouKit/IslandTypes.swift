@@ -65,6 +65,8 @@ struct ApprovalInfo: Sendable {
     var total: Int = 1
     /// Agent name, set only when queued requests come from different sessions or agents.
     var sourceLabel: String? = nil
+    /// Project of the session that asks (several sessions can share one pill).
+    var projectName: String = ""
 }
 
 // MARK: - Pill badge (shown on pill edge when non-focused task has an alert)
