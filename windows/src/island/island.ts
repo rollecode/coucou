@@ -70,8 +70,8 @@ const PRE_PROGRESS = USC.T_PROG_START - USC.T_DROP;
 
 const modeOrder = (m: IslandMode) => (m === "hidden" ? 0 : m === "compact" ? 1 : 2);
 
-/** Views drawn on a canvas as wide as the open island: on a side edge they keep that shape. */
-const WIDE_VIEWS: ReadonlySet<IslandViewName> = new Set(["greeting", "upload", "uploading", "choose"]);
+/** The drop views draw a canvas as wide as the open island: on a side edge they keep that shape. */
+const WIDE_VIEWS: ReadonlySet<IslandViewName> = new Set(["upload", "uploading", "choose"]);
 
 export class Island {
   readonly fsm = new IslandStateMachine();
@@ -125,6 +125,8 @@ export class Island {
 
   private width = new Tracked(NOTCH_W);
   private height = new Tracked(0);
+  /** The open column's last measured height (core/position.ts). */
+  private sideH = 0;
   private radius = new Tracked(ROUNDED_CORNER);
   private botCx = new Spring(46);
   private botCy = new Spring(16);
@@ -472,6 +474,15 @@ export class Island {
 
   launch() {
     this.launched = true;
+    // On a side edge the wide greeting would lie across the screen: Mochi says
+    // hello from the standing island instead.
+    if (isSideEdge(islandEdge(State.settings.islandPosition))) {
+      this.fsm.reveal();
+      Sound.play("greeting");
+      this.engine.triggerEmote("happy");
+      this.desktop.launch();
+      return;
+    }
     this.fsm.launch();
   }
 
@@ -1727,6 +1738,15 @@ export class Island {
 
     syncMiniBotStates(State.tasks);
     this.engine.setState(State.effectiveState);
+
+    // The column follows what its view holds once that is drawn (core/position.ts).
+    if (this.sidePanel) {
+      const h = this.targetSize().h;
+      if (Math.abs(h - this.sideH) > 1) {
+        this.sideH = h;
+        this.animateGeometry(h < this.height.value);
+      }
+    }
   }
 
   /** The clock sits in the middle of the compact island, where the notch is on a Mac. */
