@@ -9,6 +9,7 @@ import type { Settings } from "./state";
 import type { RecapHistory, RecapPrefs } from "../recap/summary";
 import type { SpotifyState } from "./spotify";
 import type { ExchangeId, PortfolioStatus, WalletKind } from "./portfolio";
+import type { YandexMusicState } from "./yandex-music";
 import type { UpdateStatus } from "./update";
 import type { WaIslandView, WaSettingsView, WaTestResult } from "./whatsapp";
 
@@ -43,6 +44,8 @@ export interface BootInfo {
   hookPath: string;
   /** False where the OS has no global cursor (Wayland): see Island.followPageCursor. */
   cursorPoll: boolean;
+  /** GNOME's top panel height, logical px (0 elsewhere): see Island.setTopPanel. */
+  topPanel?: number;
 }
 
 /** The phone link (src-tauri/src/phone_link): how it is, never its secrets. */
@@ -445,6 +448,10 @@ export const Bridge = {
   ingestFile: (path: string) => callOrThrow<DroppedFile>("ingest_file", { path }),
   /** Only ever tells you whether a key exists — never its value. */
   secretPresent: (key: string) => call<boolean>("secret_present", { key }),
+  /** The user's own skin files (<config>/skins/*.json), as text. */
+  userSkins: () => call<string[]>("user_skins"),
+  /** Opens the user's skins folder in the file manager. */
+  openSkinsFolder: () => call<void>("open_skins_folder"),
   /** Whether Claude can answer: the API key, or else the user's own Claude Code. */
   claudeReady: () => call<boolean>("claude_ready"),
   /** Settings → Chat → Your AI subscriptions: each switch and whether its tool is installed. */
@@ -567,6 +574,16 @@ export const Bridge = {
   whatsappTest: () => call<WaTestResult>("whatsapp_test"),
   /** "Install WhatsApp" / "Update": GOWA from its GitHub releases, on this click only. */
   whatsappInstall: () => call<void>("whatsapp_install"),
+  // ── Yandex Music (src-tauri/src/yandex_music.rs) ──────────────────────────
+  /** Reads the player again (the card came on screen) and reports it. */
+  yandexMusicRefresh: () => call<YandexMusicState | null>("yandex_music_refresh"),
+  /** True when Yandex Music took it. `value`: seconds for seek, 0…100 for volume. */
+  yandexMusicControl: (action: YandexMusicAction, value?: number) =>
+    call<boolean>("yandex_music_control", { action, value: value ?? null }),
+  /** Brings Yandex Music forward or starts it; without it, its download page. */
+  yandexMusicOpen: () => call<boolean>("yandex_music_open"),
+  /** Whether there is a Yandex Music to launch (Settings). */
+  yandexMusicInstalled: () => call<boolean>("yandex_music_installed"),
 
   // ── New versions (src-tauri/src/update.rs) ────────────────────────────────
   updateStatus: () => call<UpdateStatus>("update_status"),
@@ -589,6 +606,8 @@ export const Bridge = {
 };
 
 export type SpotifyAction = "playPause" | "next" | "previous" | "seek" | "shuffle" | "repeat" | "volume";
+
+export type YandexMusicAction = "playPause" | "next" | "previous" | "seek" | "volume";
 
 export type ShortcutStatus =
   | "active" | "off" | "inUse" | "duplicate" | "invalid"

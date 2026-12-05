@@ -69,6 +69,10 @@ struct ApprovalInfo: Sendable {
     var projectName: String = ""
     /// Requests waiting, this one included: upstream's name for `total`.
     var queueCount: Int { total }
+
+    /// A card nobody waits behind: the demo's, or the onboarding's « try it ». Never relayed to
+    /// the iPhone, Android or Botan.
+    var isPretend: Bool { sessionId == "demo_session" || sessionId == "onboarding_session" }
 }
 
 // MARK: - Pill badge (shown on pill edge when non-focused task has an alert)

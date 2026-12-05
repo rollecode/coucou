@@ -5,6 +5,9 @@
 // brought forward by the best way the desktop offers:
 //   * KDE Plasma on Wayland: a tiny KWin script, loaded over D-Bus, finds the
 //     window by process ID, activates it, reports back and is unloaded;
+//   * Hyprland: `hyprctl -j clients` lists every window, native Wayland ones
+//     (Zed, kitty...) included, with its process ID; `hyprctl dispatch
+//     focuswindow` raises it and switches to its workspace;
 //   * an X11 session (or an XWayland window): EWMH — `_NET_CLIENT_LIST` and
 //     `_NET_WM_PID` to find it, a `_NET_ACTIVE_WINDOW` request to the window
 //     manager to raise it, over the x11rb that global-hotkey already brings;
@@ -191,6 +194,7 @@ fn linked_chain(owners: &[u32], procs: &[Option<Proc>]) -> Vec<(u32, String)> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Method {
     KWin,
+    Hyprland,
     X11,
     Driftwm,
 }
@@ -198,14 +202,18 @@ enum Method {
 /// Best first. On Plasma's Wayland session KWin sees every window, native or
 /// XWayland; elsewhere EWMH is the standard way, with KWin's script as a
 /// second try on Plasma's X11 session.
-fn methods(session_type: &str, wayland_display: &str, display: &str, desktop: &str) -> Vec<Method> {
+fn methods(session_type: &str, wayland_display: &str, display: &str, desktop: &str, hyprland: &str) -> Vec<Method> {
     let wayland = session_type.eq_ignore_ascii_case("wayland") || !wayland_display.trim().is_empty();
     let x11 = !display.trim().is_empty();
+    let hypr = wayland && !hyprland.trim().is_empty();
     let kde = desktop.split(':').any(|d| d.eq_ignore_ascii_case("kde"));
     let driftwm = desktop.split(':').any(|d| d.eq_ignore_ascii_case("driftwm"));
     let mut out = Vec::new();
     if driftwm && wayland {
         out.push(Method::Driftwm);
+    }
+    if hypr {
+        out.push(Method::Hyprland);
     }
     if kde && wayland {
         out.push(Method::KWin);
@@ -290,11 +298,13 @@ fn raise(chain: &[(u32, String)], names: &[&str]) -> bool {
         &env("WAYLAND_DISPLAY"),
         &env("DISPLAY"),
         &env("XDG_CURRENT_DESKTOP"),
+        &env("HYPRLAND_INSTANCE_SIGNATURE"),
     )
     .into_iter()
     .any(|method| {
         let done = match method {
             Method::KWin => kwin::activate(&pids, folder),
+            Method::Hyprland => hyprland::activate(&pids, folder),
             Method::X11 => x11::activate(&pids, folder),
             Method::Driftwm => driftwm::activate(chain, names),
         };
@@ -463,6 +473,89 @@ mod x11 {
         conn.send_event(false, root, to_root, ev)?;
         conn.flush()?;
         Ok(true)
+    }
+}
+
+// ── Hyprland: hyprctl ─────────────────────────────────────────────────────────
+
+mod hyprland {
+    use serde_json::Value;
+
+    use super::*;
+
+    const LIMIT: Duration = Duration::from_secs(2);
+
+    /// A window address as Hyprland prints it: `0x` and hex digits, nothing
+    /// else, since it is handed on to `hyprctl dispatch`.
+    fn is_address(s: &str) -> bool {
+        s.strip_prefix("0x").is_some_and(|h| !h.is_empty() && h.len() <= 16 && h.bytes().all(|b| b.is_ascii_hexdigit()))
+    }
+
+    /// The address of the window to bring forward out of `hyprctl -j clients`:
+    /// the mapped windows of the nearest ancestor that has any, the one titled
+    /// after `folder` if there are several. Native Wayland and XWayland windows
+    /// alike carry their process ID.
+    pub fn pick(clients: &str, ancestors: &[u32], folder: &str) -> Option<String> {
+        let list: Value = serde_json::from_str(clients).ok()?;
+        let windows: Vec<(String, u32, String)> = list
+            .as_array()?
+            .iter()
+            .filter(|c| c.get("mapped").and_then(Value::as_bool).unwrap_or(true))
+            .filter_map(|c| {
+                let address = c.get("address")?.as_str().filter(|a| is_address(a))?.to_string();
+                let pid = u32::try_from(c.get("pid")?.as_i64()?).ok()?;
+                let title = c.get("title").and_then(Value::as_str).unwrap_or_default().to_string();
+                ancestors.contains(&pid).then_some((address, pid, title))
+            })
+            .collect();
+        session_window::choose_window(ancestors, &windows, folder).cloned()
+    }
+
+    pub fn activate(ancestors: &[u32], folder: &str) -> bool {
+        let Ok(out) = Command::new("hyprctl").args(["-j", "clients"]).stdin(Stdio::null()).stderr(Stdio::null()).output()
+        else {
+            return false;
+        };
+        let Some(address) = pick(&String::from_utf8_lossy(&out.stdout), ancestors, folder) else {
+            return false;
+        };
+        // Switches to the window's workspace too.
+        run_quietly(Command::new("hyprctl").args(["dispatch", "focuswindow", &format!("address:{address}")]), LIMIT)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        const CLIENTS: &str = r#"[
+          {"address":"0x55aa01","mapped":true,"pid":900,"class":"kitty","title":"notes"},
+          {"address":"0x55aa02","mapped":true,"pid":700,"class":"dev.zed.Zed","title":"lib.rs — other — Zed"},
+          {"address":"0x55aa03","mapped":true,"pid":700,"class":"dev.zed.Zed","title":"main.rs — coucou — Zed"},
+          {"address":"0x55aa04","mapped":false,"pid":800,"class":"dev.zed.Zed","title":"coucou"},
+          {"address":"nope; rm","mapped":true,"pid":600,"class":"x","title":"coucou"}
+        ]"#;
+
+        #[test]
+        fn the_zed_window_of_the_session_folder_is_picked() {
+            // claude → zsh → zed (700): the window titled after the folder wins.
+            assert_eq!(pick(CLIENTS, &[710, 705, 700], "coucou").as_deref(), Some("0x55aa03"));
+            // No title names it: the first window of the process.
+            assert_eq!(pick(CLIENTS, &[700], "elsewhere").as_deref(), Some("0x55aa02"));
+        }
+
+        #[test]
+        fn the_nearest_ancestor_with_a_window_wins() {
+            assert_eq!(pick(CLIENTS, &[950, 900, 700], "").as_deref(), Some("0x55aa01"));
+        }
+
+        #[test]
+        fn unmapped_windows_and_odd_addresses_are_left_alone() {
+            assert_eq!(pick(CLIENTS, &[800], "coucou"), None);
+            assert_eq!(pick(CLIENTS, &[600], "coucou"), None);
+            assert_eq!(pick("not json", &[700], ""), None);
+            assert_eq!(pick("{}", &[700], ""), None);
+            assert_eq!(pick("[]", &[700], ""), None);
+        }
     }
 }
 
@@ -913,19 +1006,24 @@ mod tests {
     fn the_best_way_comes_first_for_each_desktop() {
         use Method::*;
         // Plasma on Wayland: KWin sees everything; XWayland as a second try.
-        assert_eq!(methods("wayland", "wayland-0", ":0", "KDE"), [KWin, X11]);
-        assert_eq!(methods("", "wayland-0", "", "KDE"), [KWin]);
+        assert_eq!(methods("wayland", "wayland-0", ":0", "KDE", ""), [KWin, X11]);
+        assert_eq!(methods("", "wayland-0", "", "KDE", ""), [KWin]);
         // Plasma on X11: EWMH, then KWin.
-        assert_eq!(methods("x11", "", ":0", "KDE"), [X11, KWin]);
+        assert_eq!(methods("x11", "", ":0", "KDE", ""), [X11, KWin]);
         // Any X11 session.
-        assert_eq!(methods("x11", "", ":0", "XFCE"), [X11]);
+        assert_eq!(methods("x11", "", ":0", "XFCE", ""), [X11]);
         // GNOME on Wayland: only XWayland windows can be reached.
-        assert_eq!(methods("wayland", "wayland-0", ":0", "ubuntu:GNOME"), [X11]);
-        assert_eq!(methods("wayland", "wayland-0", "", "GNOME"), []);
-        assert_eq!(methods("tty", "", "", ""), []);
+        assert_eq!(methods("wayland", "wayland-0", ":0", "ubuntu:GNOME", ""), [X11]);
+        assert_eq!(methods("wayland", "wayland-0", "", "GNOME", ""), []);
+        assert_eq!(methods("tty", "", "", "", ""), []);
         // driftwm on Wayland: its own IPC first; XWayland windows as a second try.
-        assert_eq!(methods("wayland", "wayland-1", ":1", "driftwm"), [Driftwm, X11]);
-        assert_eq!(methods("", "wayland-1", "", "driftwm"), [Driftwm]);
+        assert_eq!(methods("wayland", "wayland-1", ":1", "driftwm", ""), [Driftwm, X11]);
+        assert_eq!(methods("", "wayland-1", "", "driftwm", ""), [Driftwm]);
+        // Hyprland sees native Wayland windows (Zed, kitty...) and XWayland ones.
+        assert_eq!(methods("wayland", "wayland-1", ":1", "Hyprland", "abc"), [Hyprland, X11]);
+        assert_eq!(methods("wayland", "wayland-1", "", "Hyprland", "abc"), [Hyprland]);
+        // A leftover signature in a plain X11 session means nothing.
+        assert_eq!(methods("x11", "", ":0", "Hyprland", "abc"), [X11]);
     }
 
     fn chain(entries: &[(u32, &str)]) -> Vec<(u32, String)> {

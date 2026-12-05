@@ -488,6 +488,22 @@ pub fn screen_info(app: &AppHandle, pref: &str) -> ScreenInfo {
     }
 }
 
+/// Linux, regular window (GNOME): the top panel's height, logical px. The panel
+/// is drawn over every window and takes their clicks, so the island stays at the
+/// top edge but the open island's content starts below it. 0 on a layer surface,
+/// which sits over the panel for real.
+pub fn top_panel(app: &AppHandle, pref: &str) -> f64 {
+    #[cfg(target_os = "linux")]
+    if !platform::is_layer_surface() {
+        if let Some(m) = target_monitor(app, pref) {
+            let inset = inset_from(m.position().y, m.work_area().position.y);
+            return inset as f64 / m.scale_factor();
+        }
+    }
+    let _ = (app, pref);
+    0.0
+}
+
 /// Windows: the part of the display a taskbar or another app bar leaves free,
 /// read from the display's work area, so the island sits beside it (#956). An
 /// auto-hidden taskbar takes no work area and moves nothing. Linux anchors the

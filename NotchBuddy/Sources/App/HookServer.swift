@@ -696,6 +696,7 @@ final class HookServer: @unchecked Sendable {
         let recapSessionId = (sessionId == "unknown" || sessionId.isEmpty)
             ? "\(agentId)+\(cwd)"
             : sessionId
+        let boardSessionKey = Self.boardKey(sessionId, pill: agentId, cwd: cwd)
 
         #if PHONE_LINK
         // The iPhone's "last turn" (prompt, actions, diffs, answer). Not a remote host's:
@@ -1538,6 +1539,8 @@ final class HookServer: @unchecked Sendable {
             }
             return
         }
+        let boardSessionKey = Self.boardKey(sessionId, pill: pillId, cwd: cwd)
+        approvals.clearTimedOut(pillId: pillId, sessionKey: boardSessionKey)
         activeSessionId = sessionId
 
         // Monitor fd: if the client closes the connection (handled in the editor), drop only this
@@ -1645,6 +1648,8 @@ final class HookServer: @unchecked Sendable {
         // Tells the hook the card is up, so it waits for a click instead of giving up after a
         // few seconds. Written before anything else can answer or close this fd.
         sendLine(fd: fd, text: #"{"pending":true}"#)
+        let boardSessionKey = Self.boardKey(sessionId, pill: pillId, cwd: cwd)
+        approvals.clearTimedOut(pillId: pillId, sessionKey: boardSessionKey)
         activeSessionId = sessionId
         upsertExternalAgent(id: pillId, name: "antigravity", bundleId: payload["bundle_id"] as? String ?? "")
         AppState.shared.updateTask(id: pillId, state: .approval)
@@ -1700,6 +1705,14 @@ final class HookServer: @unchecked Sendable {
     /// `id` is the request the card showed: a click is never applied to a different request.
     @MainActor
     func sendApprovalDecision(_ decision: String, for id: UUID) {
+        #if !APPSTORE
+        // The onboarding's « try it » card: nothing waits behind it, the onboarding hears the click.
+        if AppState.shared.pendingApproval?.sessionId == OnboardingCenter.pretendSession, approvalQueue.isEmpty {
+            OnboardingCenter.shared.clearPretendApproval()
+            OnboardingCenter.shared.pretendApprovalAnswered(decision)
+            return
+        }
+        #endif
         // Only intercept a demo card — a real card has a queue entry behind it.
         if DemoEngine.shared.isActive,
            AppState.shared.pendingApproval?.sessionId == "demo_session",
