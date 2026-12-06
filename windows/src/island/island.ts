@@ -16,7 +16,7 @@ import {
 import { Sound } from "../core/sound";
 import { State, type AgentTask } from "../core/state";
 import { clockDate, clockHours, clockText } from "../core/clock";
-import { type PlacedIsland, islandEdge, placeIsland, standsUp, isSideEdge, SIDE_W, sideHeight } from "../core/position";
+import { type PlacedIsland, islandEdge, placeIsland, standsUp, isSideEdge, isWideOnSide, SIDE_W, sideHeight } from "../core/position";
 import { SPOTIFY_ID, Spotify, islandDances } from "../core/spotify";
 import { YANDEX_MUSIC_ID, yandexIslandDances } from "../core/yandex-music";
 import { BotEngine, hexToRGB } from "../mochi/engine";
@@ -73,9 +73,6 @@ const UPLOAD_VIEWS: ReadonlySet<IslandViewName> = new Set(["upload", "uploading"
 const PRE_PROGRESS = USC.T_PROG_START - USC.T_DROP;
 
 const modeOrder = (m: IslandMode) => (m === "hidden" ? 0 : m === "compact" ? 1 : 2);
-
-/** The drop views draw a canvas as wide as the open island: on a side edge they keep that shape. */
-const WIDE_VIEWS: ReadonlySet<IslandViewName> = new Set(["upload", "uploading", "choose"]);
 
 /** Width the compact island gains for the plan pill next to the clock. */
 const COMPACT_PLAN_ROOM = 64;
@@ -947,7 +944,7 @@ export class Island {
 
   /** On the left or right edge the open island is a tall column (core/position.ts). */
   private get sidePanel(): boolean {
-    return State.mode === "expanded" && !WIDE_VIEWS.has(State.view) &&
+    return State.mode === "expanded" && !isWideOnSide(State.view) &&
       isSideEdge(islandEdge(State.settings.islandPosition));
   }
 
