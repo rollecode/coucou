@@ -696,7 +696,6 @@ final class HookServer: @unchecked Sendable {
         let recapSessionId = (sessionId == "unknown" || sessionId.isEmpty)
             ? "\(agentId)+\(cwd)"
             : sessionId
-        let boardSessionKey = Self.boardKey(sessionId, pill: agentId, cwd: cwd)
 
         #if PHONE_LINK
         // The iPhone's "last turn" (prompt, actions, diffs, answer). Not a remote host's:
@@ -1539,8 +1538,6 @@ final class HookServer: @unchecked Sendable {
             }
             return
         }
-        let boardSessionKey = Self.boardKey(sessionId, pill: pillId, cwd: cwd)
-        approvals.clearTimedOut(pillId: pillId, sessionKey: boardSessionKey)
         activeSessionId = sessionId
 
         // Monitor fd: if the client closes the connection (handled in the editor), drop only this
@@ -1648,8 +1645,6 @@ final class HookServer: @unchecked Sendable {
         // Tells the hook the card is up, so it waits for a click instead of giving up after a
         // few seconds. Written before anything else can answer or close this fd.
         sendLine(fd: fd, text: #"{"pending":true}"#)
-        let boardSessionKey = Self.boardKey(sessionId, pill: pillId, cwd: cwd)
-        approvals.clearTimedOut(pillId: pillId, sessionKey: boardSessionKey)
         activeSessionId = sessionId
         upsertExternalAgent(id: pillId, name: "antigravity", bundleId: payload["bundle_id"] as? String ?? "")
         AppState.shared.updateTask(id: pillId, state: .approval)
