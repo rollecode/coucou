@@ -857,9 +857,10 @@ fn start_pointer_watch() {
 
 /// Settings → General → Hide in full screen: the top layer, which a full-screen
 /// window covers, instead of the overlay above everything. A regular window (X11,
-/// GNOME) is a dock or keep-above window, which a focused full-screen window covers anyway.
+/// GNOME) hides while the active window fills its display.
 pub fn hide_in_full_screen(app: &AppHandle, on: bool) {
     if !LAYER_SURFACE.load(Ordering::Relaxed) {
+        super::linux_full_screen::watch(app, on);
         return;
     }
     let Some(win) = app.get_webview_window(crate::island::WINDOW_LABEL) else { return };

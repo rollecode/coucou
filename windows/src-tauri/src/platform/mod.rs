@@ -16,6 +16,8 @@ mod linux;
 pub use self::linux::*;
 // "Open terminal" on Linux: the process tree from /proc, then KWin, EWMH, kitty.
 #[cfg(target_os = "linux")]
+mod linux_full_screen;
+#[cfg(target_os = "linux")]
 mod linux_focus;
 #[cfg(target_os = "linux")]
 pub use self::linux_focus::{
