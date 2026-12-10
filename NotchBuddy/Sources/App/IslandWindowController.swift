@@ -23,6 +23,8 @@ final class IslandWindowController: NSWindowController {
     private var autoHideSubscription: AnyCancellable?
     private var callSubscription: AnyCancellable?
     private var fullScreenSubscription: AnyCancellable?
+    private var fullScreenAppSubscription: AnyCancellable?
+    private lazy var fullScreenWatcher = FullScreenWatcher { [weak self] in self?.window?.screen ?? NSScreen.main }
 
     // Confused recovery timer (set by handleDizzy)
     private var confusedRecoveryTimer: DispatchWorkItem?
@@ -301,8 +303,10 @@ final class IslandWindowController: NSWindowController {
         relocate(to: target)
     }
 
-    /// On: the island goes away, an approval already on screen excepted. Off: back, folded.
-    private func pauseForCall(_ on: Bool) {
+    /// A call or a full-screen app hides the island, an approval already on screen excepted.
+    private func updatePause() {
+        let on = state.inCall || fullScreenWatcher.active
+        guard on != fsm.paused else { return }
         fsm.paused = on
         if on {
             guard fsm.isHeldOpen?() != true else { return }
@@ -340,10 +344,14 @@ final class IslandWindowController: NSWindowController {
             if self.fsm.state == .petit && !self.wasInIsland { self.fsm.mouseLeft() }
         }
         callSubscription = state.$inCall.dropFirst().removeDuplicates().sink { [weak self] on in
-            DispatchQueue.main.async { self?.pauseForCall(on) }
+            DispatchQueue.main.async { self?.updatePause() }
+        }
+        fullScreenAppSubscription = fullScreenWatcher.$active.dropFirst().removeDuplicates().sink { [weak self] _ in
+            DispatchQueue.main.async { self?.updatePause() }
         }
         // A panel without .fullScreenAuxiliary is left out of full-screen Spaces.
         fullScreenSubscription = state.$hideInFullScreen.sink { [weak self] hide in
+            self?.fullScreenWatcher.watching = hide
             guard let panel = self?.window else { return }
             if hide {
                 panel.collectionBehavior.remove(.fullScreenAuxiliary)
