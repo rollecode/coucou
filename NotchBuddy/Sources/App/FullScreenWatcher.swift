@@ -60,7 +60,9 @@ final class FullScreenWatcher {
                   let layer = info[kCGWindowLayer as String] as? Int,
                   let dict = info[kCGWindowBounds as String] as? NSDictionary,
                   let bounds = CGRect(dictionaryRepresentation: dict) else { return nil }
-            return .init(pid: pid, layer: layer, bounds: bounds, owner: info[kCGWindowOwnerName as String] as? String ?? "")
+            return .init(pid: pid, layer: layer, bounds: bounds,
+                         owner: info[kCGWindowOwnerName as String] as? String ?? "",
+                         alpha: info[kCGWindowAlpha as String] as? Double ?? 1)
         }
         return FullScreenCheck.isFullScreen(windows, display: CGDisplayBounds(number.uint32Value),
                                             ownPid: ProcessInfo.processInfo.processIdentifier)
