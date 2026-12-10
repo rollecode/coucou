@@ -124,7 +124,7 @@ test("the picker offers the Mac's languages, Arabic reads right to left", () => 
 
 test("German translates both tables, fills placeholders and falls back to English", () => {
   inLanguage("de", () => {
-    assert.equal(t("Allow"), "Zulassen");
+    assert.equal(t("Allow"), "Erlauben");
     assert.equal(t("Deny"), "Ablehnen");
     assert.equal(t("Open the chat"), "Chat öffnen");
     assert.equal(t("Uploading {name}", { name: "Grüße.pdf" }), "Grüße.pdf wird hochgeladen");
@@ -459,6 +459,8 @@ const NOT_TEXT = new Set([
   "unknown", // a CI state
   "Resend", // the service's name (the Mac's "Resend" is a button: send again)
   "Stop", // Claude Code's hook event (the Mac's "Stop" is a button)
+  "Edit", // Claude Code's tool name in the code view
+  "failed", // a command's status in the code view
   "running", // the phase of a mail plan (src/views/mailplan.ts)
 ]);
 

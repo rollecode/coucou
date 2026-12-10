@@ -21,6 +21,9 @@ struct QueuedApproval: Equatable, Sendable {
     /// Host app / bundle id of the session, so the card's pill keeps showing where it runs.
     var hostApp: String? = nil
     var bundleId: String = ""
+    /// The session's terminal (Open terminal), and whether it is Coucou's own chat (no pill rename).
+    var tty: String = ""
+    var isChat: Bool = false
     /// When the request arrived (for the log: how long it waited).
     var received = Date()
     /// The pill the request shows on when its session popped out of `pillId` (SessionBoard),
@@ -39,6 +42,9 @@ struct ApprovalQueue: Sendable {
     enum EnqueueResult: Equatable, Sendable { case accepted, rejectedFull }
 
     private(set) var entries: [QueuedApproval] = []
+    /// Sessions whose approval timed out in the notch (115 s) and fell back to the agent,
+    /// keyed by base `pillId` -> set of session board keys. Kept until a post-decision hook event.
+    private(set) var timedOut: [String: Set<String>] = [:]
 
     var head: QueuedApproval? { entries.first }
     var count: Int { entries.count }
@@ -89,5 +95,56 @@ struct ApprovalQueue: Sendable {
         default:
             return []
         }
+    }
+
+    func timedOutSessions(forPill pillId: String) -> Set<String> {
+        timedOut[pillId] ?? []
+    }
+
+    func hasTimedOut(forPill pillId: String) -> Bool {
+        !(timedOut[pillId]?.isEmpty ?? true)
+    }
+
+    mutating func markTimedOut(pillId: String, sessionKey: String) {
+        timedOut[pillId, default: []].insert(sessionKey)
+    }
+
+    @discardableResult
+    mutating func clearTimedOut(pillId: String, sessionKey: String) -> Bool {
+        guard var set = timedOut[pillId], set.remove(sessionKey) != nil else { return false }
+        if set.isEmpty { timedOut.removeValue(forKey: pillId) } else { timedOut[pillId] = set }
+        return true
+    }
+
+    @discardableResult
+    mutating func clearTimedOut(byEvent name: String, pillId: String, sessionKey: String) -> Bool {
+        switch name {
+        case "PostToolUse", "PostToolUseFailure", "Stop", "StopFailure", "UserPromptSubmit", "SessionEnd", "Interrupt":
+            return clearTimedOut(pillId: pillId, sessionKey: sessionKey)
+        default:
+            return false
+        }
+    }
+}
+
+/// Ignores clicks on the approval card for a moment after a new request takes its place:
+/// a double-click meant for the previous request must not answer the next. Same rule as
+/// the Windows and Linux card (CLICK_GUARD_MS).
+struct ClickGuard: Sendable {
+    static let delay: TimeInterval = 0.6
+
+    private var shownFor: UUID?
+    private var shownAt: TimeInterval = 0
+
+    /// Notes the request on the card at `now`; the clock restarts only when it changes.
+    mutating func show(_ id: UUID?, at now: TimeInterval) {
+        guard id != shownFor else { return }
+        shownFor = id
+        shownAt = now
+    }
+
+    /// Whether a click at `now` may answer `id`.
+    func accepts(_ id: UUID, at now: TimeInterval) -> Bool {
+        id == shownFor && now - shownAt >= Self.delay
     }
 }

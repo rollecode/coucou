@@ -101,11 +101,19 @@ export const SETTINGS_ENTRIES: SettingsSearchEntry[] = [
   { id: "flow.app", page: "flowsettings", title: "hub.settings.app", terms: ["hub.settings.dock", "hub.settings.open-at-launch"] },
   { id: "flow.privacy", page: "flowsettings", title: "hub.settings.privacy", terms: ["hub.settings.keep"] },
 
+  // Notch → Mochi's room
+  {
+    id: "room.settings", page: "room", title: "In the room",
+    terms: ["Mochi's room", "Show the room", "Mochi goes to the door", "Weather at the window", "Day and night"],
+  },
+  { id: "room.tools", page: "room", title: "Tools on the walls", terms: ["Stripe", "GitHub", "Vercel", "n8n", "Cal.com"] },
+
   // Notch → General
   { id: "general.demo", page: "general", title: "demo.groupbox.title", terms: [] },
   { id: "general.sound", page: "general", title: "Sound", terms: ["Enable sounds", "Volume", "Open sounds folder", "Reload sounds"] },
   { id: "general.behavior", page: "general", title: "Behavior", terms: ["Open on hover", "Close after", "Hide after", "alerts.all-pills"] },
-  { id: "general.display", page: "general", title: "Display", terms: ["Show Mochi on", "Screen with the notch", "Main screen (menu bar)", "Follow the mouse"] },
+  { id: "general.display", page: "general", title: "Display", terms: ["Show Mochi on", "Screen with the notch", "Main screen (menu bar)", "Follow the mouse",
+    "Position", "Top centre", "Bottom centre", "Left edge", "Right edge"] },
   { id: "general.vitals", page: "general", title: "vitals.title", terms: ["vitals.toggle"] },
   { id: "general.hotkey", page: "general", title: "Hotkey", terms: ["Show island with shortcut", "Shortcut"] },
   { id: "general.startup", page: "general", title: "Startup", terms: ["Launch at Mac startup"] },
